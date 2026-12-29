@@ -149,13 +149,7 @@ defmodule Humaans.ErrorTest do
     test "matches on network_error type" do
       error = %Humaans.Error{type: :network_error, reason: :econnrefused}
 
-      result =
-        case {:error, error} do
-          {:error, %Humaans.Error{type: :network_error}} -> :network_failure
-          _ -> :other
-        end
-
-      assert result == :network_failure
+      assert {:error, %Humaans.Error{type: :network_error}} = {:error, error}
     end
   end
 end
