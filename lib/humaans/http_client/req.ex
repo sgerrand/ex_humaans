@@ -49,8 +49,6 @@ defmodule Humaans.HTTPClient.Req do
 
   @behaviour Humaans.HTTPClient.Behaviour
 
-  require Req
-
   @doc """
   Makes an HTTP request to the Humaans API using `Req`.
 
