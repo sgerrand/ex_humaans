@@ -3,6 +3,12 @@ defmodule Humaans.HTTPClient.ReqTest do
 
   alias Humaans.HTTPClient.Req, as: HumaansReq
 
+  defmodule StubAdapter do
+    # Req runs the adapter in the process that makes the request, so each test
+    # can keep its own function in the process dictionary.
+    def run(request), do: Process.get(__MODULE__).(request)
+  end
+
   setup do
     client = %Humaans{
       access_token: "test-token",
@@ -77,9 +83,10 @@ defmodule Humaans.HTTPClient.ReqTest do
     test "handles error responses correctly", %{client: client} do
       error_response = RuntimeError.exception("connection_error")
 
-      adapter = fn request ->
-        {request, error_response}
-      end
+      adapter =
+        stub_adapter(fn request ->
+          {request, error_response}
+        end)
 
       request_opts = [
         method: :get,
@@ -96,20 +103,21 @@ defmodule Humaans.HTTPClient.ReqTest do
     test "retries on 429 and eventually succeeds", %{client: client} do
       {:ok, counter} = Agent.start_link(fn -> 0 end)
 
-      adapter = fn request ->
-        n = Agent.get_and_update(counter, fn n -> {n + 1, n + 1} end)
+      adapter =
+        stub_adapter(fn request ->
+          n = Agent.get_and_update(counter, fn n -> {n + 1, n + 1} end)
 
-        if n <= 2 do
-          {request,
-           %Req.Response{
-             status: 429,
-             body: %{"error" => "rate_limited"},
-             headers: %{"retry-after" => ["0"]}
-           }}
-        else
-          {request, %Req.Response{status: 200, body: %{"ok" => true}, headers: %{}}}
-        end
-      end
+          if n <= 2 do
+            {request,
+             %Req.Response{
+               status: 429,
+               body: %{"error" => "rate_limited"},
+               headers: %{"retry-after" => ["0"]}
+             }}
+          else
+            {request, %Req.Response{status: 200, body: %{"ok" => true}, headers: %{}}}
+          end
+        end)
 
       request_opts = [
         method: :get,
@@ -126,16 +134,17 @@ defmodule Humaans.HTTPClient.ReqTest do
     test "stops retrying after max_retries", %{client: client} do
       {:ok, counter} = Agent.start_link(fn -> 0 end)
 
-      adapter = fn request ->
-        Agent.update(counter, &(&1 + 1))
+      adapter =
+        stub_adapter(fn request ->
+          Agent.update(counter, &(&1 + 1))
 
-        {request,
-         %Req.Response{
-           status: 429,
-           body: %{"error" => "rate_limited"},
-           headers: %{"retry-after" => ["0"]}
-         }}
-      end
+          {request,
+           %Req.Response{
+             status: 429,
+             body: %{"error" => "rate_limited"},
+             headers: %{"retry-after" => ["0"]}
+           }}
+        end)
 
       request_opts = [
         method: :get,
@@ -152,16 +161,17 @@ defmodule Humaans.HTTPClient.ReqTest do
     test "retry can be disabled via per-request opts", %{client: client} do
       {:ok, counter} = Agent.start_link(fn -> 0 end)
 
-      adapter = fn request ->
-        Agent.update(counter, &(&1 + 1))
+      adapter =
+        stub_adapter(fn request ->
+          Agent.update(counter, &(&1 + 1))
 
-        {request,
-         %Req.Response{
-           status: 429,
-           body: %{"error" => "rate_limited"},
-           headers: %{}
-         }}
-      end
+          {request,
+           %Req.Response{
+             status: 429,
+             body: %{"error" => "rate_limited"},
+             headers: %{}
+           }}
+        end)
 
       request_opts = [
         method: :get,
@@ -176,10 +186,11 @@ defmodule Humaans.HTTPClient.ReqTest do
     end
 
     test "merges client.req_options into the Req config" do
-      adapter = fn request ->
-        send(self(), {:request_options, request.options})
-        {request, %Req.Response{status: 200, body: %{"ok" => true}, headers: %{}}}
-      end
+      adapter =
+        stub_adapter(fn request ->
+          send(self(), {:request_options, request.options})
+          {request, %Req.Response{status: 200, body: %{"ok" => true}, headers: %{}}}
+        end)
 
       client = %Humaans{
         access_token: "tok",
@@ -203,9 +214,10 @@ defmodule Humaans.HTTPClient.ReqTest do
     end
 
     test "tolerates a struct whose :req_options is nil" do
-      adapter = fn request ->
-        {request, %Req.Response{status: 200, body: %{"ok" => true}, headers: %{}}}
-      end
+      adapter =
+        stub_adapter(fn request ->
+          {request, %Req.Response{status: 200, body: %{"ok" => true}, headers: %{}}}
+        end)
 
       client = %Humaans{
         access_token: "tok",
@@ -225,10 +237,11 @@ defmodule Humaans.HTTPClient.ReqTest do
     end
 
     test "does not allow req_options to override :base_url or :auth" do
-      adapter = fn request ->
-        send(self(), {:request, request})
-        {request, %Req.Response{status: 200, body: %{"ok" => true}, headers: %{}}}
-      end
+      adapter =
+        stub_adapter(fn request ->
+          send(self(), {:request, request})
+          {request, %Req.Response{status: 200, body: %{"ok" => true}, headers: %{}}}
+        end)
 
       client = %Humaans{
         access_token: "real-token",
@@ -255,12 +268,18 @@ defmodule Humaans.HTTPClient.ReqTest do
     end
   end
 
+  defp stub_adapter(fun) do
+    Process.put(StubAdapter, fun)
+    StubAdapter
+  end
+
   defp setup_test(method, url, response_body, status \\ 200, extra_opts \\ []) do
     response = %Req.Response{status: status, body: response_body, headers: %{}}
 
-    adapter = fn request ->
-      {request, response}
-    end
+    adapter =
+      stub_adapter(fn request ->
+        {request, response}
+      end)
 
     request_opts =
       [
