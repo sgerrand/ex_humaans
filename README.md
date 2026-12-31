@@ -116,7 +116,7 @@ query =
 {:ok, people} = Humaans.People.list(client, query)
 ```
 
-Supported operators: `eq`, `in_`, `nin`, `gt`, `gte`, `lt`, `lte`. `in_` and `nin` need at least one value; an empty list raises `ArgumentError`. Use `Humaans.Query.merge/2` to combine a query with pagination params or another query.
+Supported operators: `eq`, `in_`, `nin`, `gt`, `gte`, `lt`, `lte`. `in_` and `nin` need at least one value. The default HTTP client raises `ArgumentError` when it sends a request with an empty list. Custom HTTP clients receive the list as it is. Use `Humaans.Query.merge/2` to combine a query with pagination params or another query.
 
 ### Available resources
 
