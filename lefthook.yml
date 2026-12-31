@@ -19,6 +19,7 @@ pre-commit:
     check-release-please-manifest:
       glob: ".release-please-manifest.json"
       run: check-jsonschema --schemafile https://raw.githubusercontent.com/googleapis/release-please/main/schemas/manifest.json {staged_files}
-    markdownlint:
+    mado:
       glob: "*.md"
-      run: markdownlint-cli2 {staged_files}
+      # mado waits for input if stdin is an open pipe, so give it an empty one
+      run: mado check {staged_files} < /dev/null

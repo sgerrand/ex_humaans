@@ -13,6 +13,7 @@ The package can be installed by adding `humaans` to your list of dependencies in
 `mix.exs`:
 
 <!-- x-release-please-start-version -->
+
 ```elixir
 def deps do
   [
@@ -20,6 +21,7 @@ def deps do
   ]
 end
 ```
+
 <!-- x-release-please-end -->
 
 ## Usage
@@ -197,7 +199,7 @@ Run the setup script to install development tools and git hooks:
 bin/setup
 ```
 
-This installs `actionlint`, `check-jsonschema`, `lefthook`, and `markdownlint-cli2` via Homebrew, then configures the pre-commit hooks.
+This installs `actionlint`, `check-jsonschema`, `lefthook`, and `mado` via Homebrew, then configures the pre-commit hooks.
 
 ### Commands
 
