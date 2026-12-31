@@ -156,9 +156,7 @@ jobs:
       with:
         persist-credentials: false
     - name: Lint Markdown files
-      uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
-      with:
-        globs: '**/*.md'
+      uses: akiomik/mado@176308a272e4057641ae1732e7b87c243b0c7829 # v0.4.0
 
   test:
     name: Tests (Elixir ${{ matrix.elixir }} / OTP ${{ matrix.otp }})
