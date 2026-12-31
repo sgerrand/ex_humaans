@@ -199,7 +199,7 @@ Run the setup script to install development tools and git hooks:
 bin/setup
 ```
 
-This installs `actionlint`, `check-jsonschema`, `lefthook`, and `mado` via Homebrew, then configures the pre-commit hooks.
+This installs `arbitre`, `check-jsonschema`, `lefthook`, and `mado` via Homebrew, then configures the pre-commit hooks.
 
 ### Commands
 
