@@ -37,6 +37,9 @@ defmodule Humaans.Query do
   * `lt/3` — `$lt`
   * `lte/3` — `$lte`
 
+  `in_/3` and `nin/3` need at least one value. The default HTTP client raises
+  `ArgumentError` when it is given an empty list.
+
   Field names are accepted as atoms or strings. The Humaans API uses
   camelCase field names (`companyId`, `createdAt`, etc.) — pass them as
   written. Operator-suffixed keys are produced for you.
