@@ -7,6 +7,8 @@ defmodule Humaans.ResponseHandler do
   @doc """
   Handles responses for list operations, converting raw API response data into a list of resource structs.
 
+  The structs are returned in the same order as the API response.
+
   ## Parameters
 
     * `response` - The response tuple from the HTTP client
@@ -21,15 +23,7 @@ defmodule Humaans.ResponseHandler do
   @spec handle_list_response({:ok, map()} | {:error, any()}, module()) ::
           {:ok, [struct()]} | {:error, Humaans.Error.t()}
   def handle_list_response(response, resource_module) do
-    handle_response(response, fn data ->
-      {_r, resources} =
-        Enum.map_reduce(data, [], fn item, acc ->
-          resource = resource_module.new(item)
-          {resource, [resource | acc]}
-        end)
-
-      resources
-    end)
+    handle_response(response, fn data -> Enum.map(data, &resource_module.new/1) end)
   end
 
   @doc """
