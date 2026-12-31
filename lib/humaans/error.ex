@@ -17,13 +17,14 @@ defmodule Humaans.Error do
   When the API returns a structured error body, the following fields are
   populated:
 
-  * `code` - Short error code, e.g. `"ValidationError"`, `"NotFound"`.
-  * `name` - Human-readable error name.
+  * `code` - Numeric error code, e.g. `422` or `404`. String codes are kept
+    as they are.
+  * `name` - Name of the error, e.g. `"ValidationError"` or `"NotFound"`.
   * `api_message` - The API's error message string. (Named to avoid shadowing
     the `Exception.message/1` callback, which returns a formatted display
     string.)
   * `issues` - List of field-level validation errors (each typically a map with
-    `path` and `message` keys). `nil` if not present.
+    `name` and `reason` keys). `nil` if not present.
 
   The raw `body` is always retained for forward-compatibility with undocumented
   fields.
@@ -59,7 +60,7 @@ defmodule Humaans.Error do
           status: non_neg_integer() | nil,
           body: any(),
           reason: any(),
-          code: String.t() | nil,
+          code: integer() | String.t() | nil,
           name: String.t() | nil,
           api_message: String.t() | nil,
           issues: [issue()] | nil
@@ -91,7 +92,7 @@ defmodule Humaans.Error do
       type: :api_error,
       status: status,
       body: body,
-      code: extract_string(body, "code"),
+      code: extract_code(body),
       name: extract_string(body, "name"),
       api_message: extract_string(body, "message"),
       issues: extract_issues(body)
@@ -100,6 +101,13 @@ defmodule Humaans.Error do
 
   def from_api_response(status, body) do
     %__MODULE__{type: :api_error, status: status, body: body}
+  end
+
+  defp extract_code(body) do
+    case Map.get(body, "code") do
+      v when is_integer(v) or is_binary(v) -> v
+      _ -> nil
+    end
   end
 
   defp extract_string(body, key) do

@@ -44,20 +44,20 @@ defmodule Humaans.ErrorTest do
     test "extracts code, name, message, and issues from structured body" do
       body = %{
         "id" => "req-1",
-        "code" => "ValidationError",
-        "name" => "BadRequest",
+        "code" => 422,
+        "name" => "ValidationError",
         "message" => "email is required",
-        "issues" => [%{"path" => "email", "message" => "must be present"}]
+        "issues" => [%{"name" => "email", "reason" => "must be present"}]
       }
 
       error = Humaans.Error.from_api_response(422, body)
 
       assert error.type == :api_error
       assert error.status == 422
-      assert error.code == "ValidationError"
-      assert error.name == "BadRequest"
+      assert error.code == 422
+      assert error.name == "ValidationError"
       assert error.api_message == "email is required"
-      assert error.issues == [%{"path" => "email", "message" => "must be present"}]
+      assert error.issues == [%{"name" => "email", "reason" => "must be present"}]
       assert error.body == body
     end
 
@@ -74,8 +74,13 @@ defmodule Humaans.ErrorTest do
       assert error.body == body
     end
 
-    test "ignores non-string code/name/message values" do
-      body = %{"code" => 42, "name" => nil, "message" => %{}}
+    test "keeps string codes" do
+      error = Humaans.Error.from_api_response(422, %{"code" => "ValidationError"})
+      assert error.code == "ValidationError"
+    end
+
+    test "ignores code/name/message values of the wrong type" do
+      body = %{"code" => %{}, "name" => nil, "message" => %{}}
       error = Humaans.Error.from_api_response(400, body)
 
       assert error.code == nil
