@@ -38,10 +38,7 @@ defmodule Humaans.ResponseHandlerTest do
          }}
 
       assert {:ok, resources} = ResponseHandler.handle_list_response(response, MockResource)
-      ids = Enum.map(resources, & &1.id)
-      assert "1" in ids
-      assert "2" in ids
-      assert "3" in ids
+      assert Enum.map(resources, & &1.id) == ["1", "2", "3"]
     end
 
     test "returns empty list for empty data response" do
