@@ -18,6 +18,16 @@ defmodule Humaans.HTTPClient.Req do
 
       Humaans.new(access_token: "...", req_options: [retry: false])
 
+  ## List query params
+
+  A list value is sent as a repeated key, which is the format the Humaans API
+  expects for `$in` and `$nin` filters. For example,
+  `[{"status[$in]", ["active", "onboarding"]}]` becomes
+  `status[$in]=active&status[$in]=onboarding`.
+
+  An empty list raises `ArgumentError`. Leaving the filter out would return
+  every record, which is rarely what the caller meant.
+
   ## Customization
 
   For most tweaks (timeouts, retries, plugins), pass `:req_options` directly
@@ -81,6 +91,8 @@ defmodule Humaans.HTTPClient.Req do
           opts
       end
 
+    opts = expand_list_params(opts)
+
     req_options =
       (Map.get(client, :req_options) || [])
       |> Keyword.drop([:base_url, :auth])
@@ -98,4 +110,18 @@ defmodule Humaans.HTTPClient.Req do
     |> Req.merge(opts)
     |> Req.request()
   end
+
+  defp expand_list_params(opts) do
+    case Keyword.fetch(opts, :params) do
+      {:ok, params} -> Keyword.put(opts, :params, Enum.flat_map(params, &expand_param/1))
+      :error -> opts
+    end
+  end
+
+  defp expand_param({key, []}) do
+    raise ArgumentError, "query param #{inspect(to_string(key))} is an empty list"
+  end
+
+  defp expand_param({key, values}) when is_list(values), do: Enum.map(values, &{key, &1})
+  defp expand_param(param), do: [param]
 end
