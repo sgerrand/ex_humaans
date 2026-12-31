@@ -55,6 +55,10 @@ defmodule Humaans.HTTPClient.Req do
     end
   end
   ```
+
+  Req cannot encode list values in `:params`, so this example does not support
+  `Humaans.Query.in_/3` or `Humaans.Query.nin/3`. To support them, turn each
+  list into repeated keys before calling `Req.merge/2`.
   """
 
   @behaviour Humaans.HTTPClient.Behaviour
