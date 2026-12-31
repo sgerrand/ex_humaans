@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](http://semver.org/).
 
 <!-- %% CHANGELOG_ENTRIES %% -->
 
+## [0.6.3](https://github.com/sgerrand/ex_humaans/compare/v0.6.2...v0.6.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** bump mint from 1.11.0 to 1.12.2 ([#147](https://github.com/sgerrand/ex_humaans/issues/147)) ([8a2a6f2](https://github.com/sgerrand/ex_humaans/commit/8a2a6f259b49b5ba7f46ab0b61f70d2de1b882a3))
+* **deps:** bump telemetry from 1.4.2 to 1.4.3 ([#140](https://github.com/sgerrand/ex_humaans/issues/140)) ([a8b8faa](https://github.com/sgerrand/ex_humaans/commit/a8b8faa76c898844a2f8d08f5e47125f54612e12))
+
 ## [0.6.2](https://github.com/sgerrand/ex_humaans/compare/v0.6.1...v0.6.2) (2026-10-27)
 
 

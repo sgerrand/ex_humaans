@@ -17,7 +17,7 @@ The package can be installed by adding `humaans` to your list of dependencies in
 ```elixir
 def deps do
   [
-    {:humaans, "~> 0.6.2"}
+    {:humaans, "~> 0.6.3"}
   ]
 end
 ```
