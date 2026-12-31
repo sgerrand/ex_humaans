@@ -12,7 +12,7 @@ permissions:
 jobs:
   required:
     name: Required
-    needs: [coverage, docs, lint, test]
+    needs: [coverage, docs, lint, lint-markdown, test]
     # Run even when a needed job fails. A skipped job counts as passing for
     # required status checks, so this job must fail instead of being skipped.
     if: always()
@@ -144,6 +144,19 @@ jobs:
       run: mix deps.unlock --check-unused
     - name: Run static code analysis
       run: mix credo --strict
+
+  lint-markdown:
+    name: Markdown lint
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - name: Lint Markdown files
+      uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
+      with:
+        globs: '**/*.md'
 
   test:
     name: Tests (Elixir ${{ matrix.elixir }} / OTP ${{ matrix.otp }})
