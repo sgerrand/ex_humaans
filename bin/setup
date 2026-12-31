@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-brew install actionlint check-jsonschema lefthook markdownlint-cli2
+brew install actionlint check-jsonschema lefthook mado
 lefthook install
