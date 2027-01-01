@@ -36,6 +36,21 @@ defmodule Humaans.QueryTest do
              ]
     end
 
+    test "single-value operators raise when given a list or charlist" do
+      operators = [
+        {&Query.eq/3, "field"},
+        {&Query.gt/3, "field[$gt]"},
+        {&Query.gte/3, "field[$gte]"},
+        {&Query.lt/3, "field[$lt]"},
+        {&Query.lte/3, "field[$lte]"}
+      ]
+
+      for {operator, key} <- operators, value <- [["a", "b"], [], ~c"acme"] do
+        error = assert_raise ArgumentError, fn -> operator.(Query.new(), :field, value) end
+        assert error.message =~ "#{inspect(key)} takes a single value"
+      end
+    end
+
     test "accepts string field names" do
       params = Query.new() |> Query.gt("createdAt", "2025-01-01") |> Query.to_params()
       assert params == [{"createdAt[$gt]", "2025-01-01"}]

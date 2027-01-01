@@ -40,6 +40,9 @@ defmodule Humaans.Query do
   `in_/3` and `nin/3` need at least one value. The default HTTP client raises
   `ArgumentError` when it is given an empty list.
 
+  The other operators take one value. They raise `ArgumentError` when given a
+  list, which includes charlists such as `~c"acme"`.
+
   Field names are accepted as atoms or strings. The Humaans API uses
   camelCase field names (`companyId`, `createdAt`, etc.) — pass them as
   written. Operator-suffixed keys are produced for you.
@@ -64,7 +67,7 @@ defmodule Humaans.Query do
 
   @doc "Adds an equality filter (`field=value`)."
   @spec eq(t(), field(), value()) :: t()
-  def eq(query, field, value), do: append(query, key(field), value)
+  def eq(query, field, value), do: append_single(query, key(field), value)
 
   @doc "Adds a `$in` filter (`field[$in]=value`)."
   @spec in_(t(), field(), [value()]) :: t()
@@ -78,19 +81,19 @@ defmodule Humaans.Query do
 
   @doc "Adds a `$gt` filter."
   @spec gt(t(), field(), value()) :: t()
-  def gt(query, field, value), do: append(query, op_key(field, "gt"), value)
+  def gt(query, field, value), do: append_single(query, op_key(field, "gt"), value)
 
   @doc "Adds a `$gte` filter."
   @spec gte(t(), field(), value()) :: t()
-  def gte(query, field, value), do: append(query, op_key(field, "gte"), value)
+  def gte(query, field, value), do: append_single(query, op_key(field, "gte"), value)
 
   @doc "Adds a `$lt` filter."
   @spec lt(t(), field(), value()) :: t()
-  def lt(query, field, value), do: append(query, op_key(field, "lt"), value)
+  def lt(query, field, value), do: append_single(query, op_key(field, "lt"), value)
 
   @doc "Adds a `$lte` filter."
   @spec lte(t(), field(), value()) :: t()
-  def lte(query, field, value), do: append(query, op_key(field, "lte"), value)
+  def lte(query, field, value), do: append_single(query, op_key(field, "lte"), value)
 
   @doc """
   Merges arbitrary params (keyword list or another query) into this query.
@@ -122,6 +125,14 @@ defmodule Humaans.Query do
   """
   @spec to_params(t()) :: [{String.t(), value()}]
   def to_params(%__MODULE__{params: params}), do: params
+
+  defp append_single(_query, key, value) when is_list(value) do
+    raise ArgumentError,
+          "#{inspect(key)} takes a single value, got a list: #{inspect(value)}. " <>
+            "Use in_/3 or nin/3 to match against several values"
+  end
+
+  defp append_single(query, key, value), do: append(query, key, value)
 
   defp append(%__MODULE__{params: params} = query, key, value) do
     %{query | params: params ++ [{key, value}]}
