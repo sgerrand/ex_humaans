@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Requirements
 
 - Elixir ~> 1.15
-- Homebrew (for development tools: `actionlint`, `check-jsonschema`, `lefthook`, `mado`)
+- Homebrew (for development tools: `arbitre`, `check-jsonschema`, `lefthook`, `mado`)
 
 ### Setup
 
