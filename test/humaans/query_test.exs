@@ -36,6 +36,31 @@ defmodule Humaans.QueryTest do
              ]
     end
 
+    test "in_ raises when the field already has a $in filter" do
+      query = Query.in_(Query.new(), :status, ["a", "b"])
+
+      assert_raise ArgumentError, ~r/"status\[\$in\]" is already set/, fn ->
+        Query.in_(query, "status", ["b", "c"])
+      end
+    end
+
+    test "in_ can be used on different fields, and nin more than once on one field" do
+      params =
+        Query.new()
+        |> Query.in_(:status, ["a"])
+        |> Query.in_(:personId, ["b"])
+        |> Query.nin(:status, ["c"])
+        |> Query.nin(:status, ["d"])
+        |> Query.to_params()
+
+      assert params == [
+               {"status[$in]", ["a"]},
+               {"personId[$in]", ["b"]},
+               {"status[$nin]", ["c"]},
+               {"status[$nin]", ["d"]}
+             ]
+    end
+
     test "single-value operators raise when given a list or charlist" do
       operators = [
         {&Query.eq/3, "field"},
@@ -105,6 +130,17 @@ defmodule Humaans.QueryTest do
                {"companyId", "abc"},
                {"createdAt[$gt]", "2025-01-01"}
              ]
+    end
+
+    test "raises when both sides have a $in filter on the same field" do
+      query = Query.in_(Query.new(), :personId, ["a", "b"])
+      other = Query.in_(Query.new(), :personId, ["b", "c"])
+
+      for more <- [other, ["personId[$in]": ["b", "c"]]] do
+        assert_raise ArgumentError, ~r/"personId\[\$in\]" is already set/, fn ->
+          Query.merge(query, more)
+        end
+      end
     end
 
     test "raises when given a non-keyword list" do

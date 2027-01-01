@@ -40,6 +40,11 @@ defmodule Humaans.Query do
   `in_/3` and `nin/3` need at least one value. The default HTTP client raises
   `ArgumentError` when it is given an empty list.
 
+  A field can have only one `$in` filter. The API would read two as one longer
+  list and match more records, not fewer. Adding a second one, with `in_/3` or
+  `merge/2`, raises `ArgumentError`. To match values that are in both lists,
+  work out the shared values first and pass those to `in_/3`.
+
   The other operators take one value. They raise `ArgumentError` when given a
   list, which includes charlists such as `~c"acme"`.
 
@@ -69,7 +74,11 @@ defmodule Humaans.Query do
   @spec eq(t(), field(), value()) :: t()
   def eq(query, field, value), do: append_single(query, key(field), value)
 
-  @doc "Adds a `$in` filter (`field[$in]=value`)."
+  @doc """
+  Adds a `$in` filter (`field[$in]=value`).
+
+  Raises `ArgumentError` when the field already has a `$in` filter.
+  """
   @spec in_(t(), field(), [value()]) :: t()
   def in_(query, field, values) when is_list(values),
     do: append(query, op_key(field, "in"), values)
@@ -102,11 +111,12 @@ defmodule Humaans.Query do
   keyword list are normalized to strings so the result is uniform.
 
   Raises `ArgumentError` when given a list that is not a proper keyword
-  list (e.g. contains non-tuple elements or non-atom keys).
+  list (e.g. contains non-tuple elements or non-atom keys), or when the
+  result would have two `$in` filters on the same field.
   """
   @spec merge(t(), keyword() | t()) :: t()
   def merge(%__MODULE__{params: params} = query, %__MODULE__{params: more}) do
-    %{query | params: params ++ more}
+    put_params(query, params ++ more)
   end
 
   def merge(%__MODULE__{params: params} = query, more) when is_list(more) do
@@ -116,7 +126,7 @@ defmodule Humaans.Query do
     end
 
     normalized = Enum.map(more, fn {k, v} -> {Atom.to_string(k), v} end)
-    %{query | params: params ++ normalized}
+    put_params(query, params ++ normalized)
   end
 
   @doc """
@@ -135,7 +145,21 @@ defmodule Humaans.Query do
   defp append_single(query, key, value), do: append(query, key, value)
 
   defp append(%__MODULE__{params: params} = query, key, value) do
-    %{query | params: params ++ [{key, value}]}
+    put_params(query, params ++ [{key, value}])
+  end
+
+  defp put_params(query, params) do
+    in_keys = for {key, _value} <- params, String.ends_with?(key, "[$in]"), do: key
+
+    case in_keys -- Enum.uniq(in_keys) do
+      [] ->
+        %{query | params: params}
+
+      [key | _] ->
+        raise ArgumentError,
+              "#{inspect(key)} is already set. A second $in filter on the same field " <>
+                "would match more records, not fewer"
+    end
   end
 
   defp key(field) when is_atom(field), do: Atom.to_string(field)
