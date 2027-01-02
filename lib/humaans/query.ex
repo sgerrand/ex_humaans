@@ -40,6 +40,10 @@ defmodule Humaans.Query do
   `in_/3` and `nin/3` need at least one value. The default HTTP client raises
   `ArgumentError` when it is given an empty list.
 
+  Pass `in_/3` and `nin/3` a list of strings, not a charlist. Elixir stores a
+  charlist as a list of integers, so `~c"ab"` is sent as the numbers `97` and
+  `98`, with no error.
+
   Each filter or param can be set only once, except `$nin`. The API reads a
   repeated key as one list, so a second `$in` filter would match more records,
   not fewer. Setting the same one again, with an operator or `merge/2`, raises

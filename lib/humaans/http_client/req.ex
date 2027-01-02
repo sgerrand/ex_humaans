@@ -31,6 +31,9 @@ defmodule Humaans.HTTPClient.Req do
   An empty list raises `ArgumentError`. Leaving the filter out would return
   every record, which is rarely what the caller meant.
 
+  Use strings, not charlists, as values. Elixir stores a charlist as a list of
+  integers, so `~c"ab"` is sent as the numbers `97` and `98`, with no error.
+
   ## Customization
 
   For most tweaks (timeouts, retries, plugins), pass `:req_options` directly
