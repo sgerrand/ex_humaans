@@ -37,6 +37,22 @@ defmodule Humaans.Query do
   * `lt/3` — `$lt`
   * `lte/3` — `$lte`
 
+  `in_/3` and `nin/3` need at least one value. The default HTTP client raises
+  `ArgumentError` when it is given an empty list.
+
+  Pass `in_/3` and `nin/3` a list of strings, not a charlist. Elixir stores a
+  charlist as a list of integers, so `~c"ab"` is sent as the numbers `97` and
+  `98`, with no error.
+
+  Each filter or param can be set only once, except `$nin`. The API reads a
+  repeated key as one list, so a second `$in` filter would match more records,
+  not fewer. Setting the same one again, with an operator or `merge/2`, raises
+  `ArgumentError`. To match values that are in two lists, work out the shared
+  values first and pass those to `in_/3`.
+
+  The other operators take one value. They raise `ArgumentError` when given a
+  list, which includes charlists such as `~c"acme"`.
+
   Field names are accepted as atoms or strings. The Humaans API uses
   camelCase field names (`companyId`, `createdAt`, etc.) — pass them as
   written. Operator-suffixed keys are produced for you.
@@ -61,9 +77,13 @@ defmodule Humaans.Query do
 
   @doc "Adds an equality filter (`field=value`)."
   @spec eq(t(), field(), value()) :: t()
-  def eq(query, field, value), do: append(query, key(field), value)
+  def eq(query, field, value), do: append_single(query, key(field), value)
 
-  @doc "Adds a `$in` filter (`field[$in]=value`)."
+  @doc """
+  Adds a `$in` filter (`field[$in]=value`).
+
+  Raises `ArgumentError` when the field already has a `$in` filter.
+  """
   @spec in_(t(), field(), [value()]) :: t()
   def in_(query, field, values) when is_list(values),
     do: append(query, op_key(field, "in"), values)
@@ -75,19 +95,19 @@ defmodule Humaans.Query do
 
   @doc "Adds a `$gt` filter."
   @spec gt(t(), field(), value()) :: t()
-  def gt(query, field, value), do: append(query, op_key(field, "gt"), value)
+  def gt(query, field, value), do: append_single(query, op_key(field, "gt"), value)
 
   @doc "Adds a `$gte` filter."
   @spec gte(t(), field(), value()) :: t()
-  def gte(query, field, value), do: append(query, op_key(field, "gte"), value)
+  def gte(query, field, value), do: append_single(query, op_key(field, "gte"), value)
 
   @doc "Adds a `$lt` filter."
   @spec lt(t(), field(), value()) :: t()
-  def lt(query, field, value), do: append(query, op_key(field, "lt"), value)
+  def lt(query, field, value), do: append_single(query, op_key(field, "lt"), value)
 
   @doc "Adds a `$lte` filter."
   @spec lte(t(), field(), value()) :: t()
-  def lte(query, field, value), do: append(query, op_key(field, "lte"), value)
+  def lte(query, field, value), do: append_single(query, op_key(field, "lte"), value)
 
   @doc """
   Merges arbitrary params (keyword list or another query) into this query.
@@ -96,11 +116,12 @@ defmodule Humaans.Query do
   keyword list are normalized to strings so the result is uniform.
 
   Raises `ArgumentError` when given a list that is not a proper keyword
-  list (e.g. contains non-tuple elements or non-atom keys).
+  list (e.g. contains non-tuple elements or non-atom keys), or when the
+  result would set the same param twice. Only `$nin` filters can be repeated.
   """
   @spec merge(t(), keyword() | t()) :: t()
   def merge(%__MODULE__{params: params} = query, %__MODULE__{params: more}) do
-    %{query | params: params ++ more}
+    put_params(query, params ++ more)
   end
 
   def merge(%__MODULE__{params: params} = query, more) when is_list(more) do
@@ -110,7 +131,7 @@ defmodule Humaans.Query do
     end
 
     normalized = Enum.map(more, fn {k, v} -> {Atom.to_string(k), v} end)
-    %{query | params: params ++ normalized}
+    put_params(query, params ++ normalized)
   end
 
   @doc """
@@ -120,8 +141,32 @@ defmodule Humaans.Query do
   @spec to_params(t()) :: [{String.t(), value()}]
   def to_params(%__MODULE__{params: params}), do: params
 
+  defp append_single(_query, key, value) when is_list(value) do
+    raise ArgumentError,
+          "#{inspect(key)} takes a single value, got a list: #{inspect(value)}. " <>
+            "Use in_/3 or nin/3 to match against several values"
+  end
+
+  defp append_single(query, key, value), do: append(query, key, value)
+
   defp append(%__MODULE__{params: params} = query, key, value) do
-    %{query | params: params ++ [{key, value}]}
+    put_params(query, params ++ [{key, value}])
+  end
+
+  defp put_params(query, params) do
+    # `field[$in]` and `field[$in][]` are the same filter.
+    keys = for {key, _value} <- params, do: String.replace_suffix(key, "[]", "")
+    repeated = Enum.reject(keys -- Enum.uniq(keys), &String.ends_with?(&1, "[$nin]"))
+
+    case repeated do
+      [] ->
+        %{query | params: params}
+
+      [key | _] ->
+        raise ArgumentError,
+              "#{inspect(key)} is already set. Only $nin filters can be repeated, " <>
+                "because the API reads a repeated key as one list"
+    end
   end
 
   defp key(field) when is_atom(field), do: Atom.to_string(field)

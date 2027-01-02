@@ -49,7 +49,10 @@ defmodule Humaans.HTTPClient.Behaviour do
     - `:url` - The path to request, which will be appended to the base URL
     - `:headers` - HTTP headers to include in the request
     - `:body` - Request body for POST/PATCH requests (optional)
-    - `:params` - Query parameters for GET requests (optional)
+    - `:params` - Query parameters for GET requests (optional). A value can be a
+      list, for example from `Humaans.Query.in_/3`. Send it as a repeated key:
+      `status[$in]=active&status[$in]=onboarding`. Add `[]` to the key when the
+      list has one item: `status[$in][]=active`.
 
   ## Returns
 

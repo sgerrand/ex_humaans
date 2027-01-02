@@ -42,6 +42,65 @@ defmodule Humaans.HTTPClient.ReqTest do
       assert result == {:ok, response}
     end
 
+    test "sends list query params as repeated keys", %{client: client} do
+      params =
+        Humaans.Query.new()
+        |> Humaans.Query.in_(:status, ["active", "onboarding"])
+        |> Humaans.Query.nin(:personId, ["abc"])
+        |> Humaans.Query.merge("$limit": 50)
+        |> Humaans.Query.to_params()
+
+      assert sent_query(client, params) == [
+               {"status[$in]", "active"},
+               {"status[$in]", "onboarding"},
+               {"personId[$nin][]", "abc"},
+               {"$limit", "50"}
+             ]
+    end
+
+    test "sends list query params from keyword lists and maps", %{client: client} do
+      expected = [{"status[$in]", "active"}, {"status[$in]", "onboarding"}]
+
+      assert sent_query(client, "status[$in]": ["active", "onboarding"]) == expected
+      assert sent_query(client, %{"status[$in]" => ["active", "onboarding"]}) == expected
+    end
+
+    test "sends one-item list query params with brackets", %{client: client} do
+      expected = [{"status[$in][]", "active"}]
+
+      assert sent_query(client, [{"status[$in]", ["active"]}]) == expected
+      assert sent_query(client, "status[$in]": ["active"]) == expected
+      assert sent_query(client, %{"status[$in]" => ["active"]}) == expected
+    end
+
+    test "does not add brackets to a key that already has them", %{client: client} do
+      assert sent_query(client, "include[]": ["isManager"]) == [{"include[]", "isManager"}]
+    end
+
+    test "does not add brackets to plain values", %{client: client} do
+      assert sent_query(client, companyId: "abc") == [{"companyId", "abc"}]
+    end
+
+    test "merges default params from req_options with request params", %{client: client} do
+      client = %{client | req_options: [params: [foo: 1, "$limit": 10, "status[$in]": ["x"]]]}
+
+      assert sent_query(client, []) == [{"foo", "1"}, {"$limit", "10"}, {"status[$in][]", "x"}]
+
+      for status <- [["a"], ["a", "b"]], key <- [:"status[$in]", "status[$in]"] do
+        query = sent_query(client, [{key, status}, {"$limit", 50}])
+
+        assert [{"foo", "1"} | rest] = query
+        assert List.last(rest) == {"$limit", "50"}
+        assert Enum.map(Enum.drop(rest, -1), &elem(&1, 1)) == status
+      end
+    end
+
+    test "raises on an empty list query param instead of dropping the filter", %{client: client} do
+      assert_raise ArgumentError, ~r/"status\[\$in\]" is an empty list/, fn ->
+        sent_query(client, [{"status[$in]", []}])
+      end
+    end
+
     test "configures POST requests correctly with JSON body", %{client: client} do
       response_body = %{"id" => "123", "name" => "Test User"}
       body = %{name: "Test User", email: "test@example.com"}
@@ -266,6 +325,25 @@ defmodule Humaans.HTTPClient.ReqTest do
       assert request.options[:base_url] == "https://app.humaans.io/api"
       assert request.options[:auth] == {:bearer, "real-token"}
     end
+  end
+
+  defp sent_query(client, params) do
+    adapter =
+      stub_adapter(fn request ->
+        send(self(), {:query, request.url.query})
+        {request, %Req.Response{status: 200, body: %{"data" => []}, headers: %{}}}
+      end)
+
+    assert {:ok, _} =
+             HumaansReq.request(client,
+               method: :get,
+               url: "/people",
+               params: params,
+               adapter: adapter
+             )
+
+    assert_received {:query, query}
+    query |> URI.query_decoder() |> Enum.to_list()
   end
 
   defp stub_adapter(fun) do
