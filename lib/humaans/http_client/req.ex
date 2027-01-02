@@ -41,6 +41,9 @@ defmodule Humaans.HTTPClient.Req do
         req_options: [connect_options: [timeout: 30_000], retry: :transient]
       )
 
+  Params set in `:req_options` are sent with every request. A param passed to a
+  request replaces the default with the same name.
+
   If you need to wrap or replace the entire request pipeline, implement your
   own module satisfying `Humaans.HTTPClient.Behaviour` and pass it via
   `:http_client`:
@@ -98,11 +101,12 @@ defmodule Humaans.HTTPClient.Req do
           opts
       end
 
-    opts = expand_list_params(opts)
-
-    req_options =
+    {default_params, req_options} =
       (Map.get(client, :req_options) || [])
       |> Keyword.drop([:base_url, :auth])
+      |> Keyword.pop(:params)
+
+    opts = put_params(opts, default_params || [])
 
     base =
       [retry: :transient, max_retries: 3]
@@ -118,12 +122,20 @@ defmodule Humaans.HTTPClient.Req do
     |> Req.request()
   end
 
-  defp expand_list_params(opts) do
-    case Keyword.fetch(opts, :params) do
-      {:ok, params} -> Keyword.put(opts, :params, Enum.flat_map(params, &expand_param/1))
-      :error -> opts
+  # Req merges params with `Keyword.merge/2`, which rejects string keys. Merge
+  # them here so that client defaults work with params from `Humaans.Query`.
+  defp put_params(opts, default_params) do
+    params = Keyword.get(opts, :params) || []
+    names = MapSet.new(params, &param_name/1)
+    defaults = Enum.reject(default_params, &(param_name(&1) in names))
+
+    case defaults ++ Enum.to_list(params) do
+      [] -> Keyword.delete(opts, :params)
+      params -> Keyword.put(opts, :params, Enum.flat_map(params, &expand_param/1))
     end
   end
+
+  defp param_name({key, _value}), do: key |> to_string() |> String.replace_suffix("[]", "")
 
   defp expand_param({key, []}) do
     raise ArgumentError, "query param #{inspect(to_string(key))} is an empty list"

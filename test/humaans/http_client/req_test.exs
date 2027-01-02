@@ -81,6 +81,20 @@ defmodule Humaans.HTTPClient.ReqTest do
       assert sent_query(client, companyId: "abc") == [{"companyId", "abc"}]
     end
 
+    test "merges default params from req_options with request params", %{client: client} do
+      client = %{client | req_options: [params: [foo: 1, "$limit": 10, "status[$in]": ["x"]]]}
+
+      assert sent_query(client, []) == [{"foo", "1"}, {"$limit", "10"}, {"status[$in][]", "x"}]
+
+      for status <- [["a"], ["a", "b"]], key <- [:"status[$in]", "status[$in]"] do
+        query = sent_query(client, [{key, status}, {"$limit", 50}])
+
+        assert [{"foo", "1"} | rest] = query
+        assert List.last(rest) == {"$limit", "50"}
+        assert Enum.map(Enum.drop(rest, -1), &elem(&1, 1)) == status
+      end
+    end
+
     test "raises on an empty list query param instead of dropping the filter", %{client: client} do
       assert_raise ArgumentError, ~r/"status\[\$in\]" is an empty list/, fn ->
         sent_query(client, [{"status[$in]", []}])
