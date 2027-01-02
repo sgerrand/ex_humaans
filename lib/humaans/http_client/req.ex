@@ -25,6 +25,9 @@ defmodule Humaans.HTTPClient.Req do
   `[{"status[$in]", ["active", "onboarding"]}]` becomes
   `status[$in]=active&status[$in]=onboarding`.
 
+  A list with one item is sent with `[]` after the key, so that it still reads
+  as a list: `[{"status[$in]", ["active"]}]` becomes `status[$in][]=active`.
+
   An empty list raises `ArgumentError`. Leaving the filter out would return
   every record, which is rarely what the caller meant.
 
@@ -58,7 +61,7 @@ defmodule Humaans.HTTPClient.Req do
 
   Req cannot encode list values in `:params`, so this example does not support
   `Humaans.Query.in_/3` or `Humaans.Query.nin/3`. To support them, turn each
-  list into repeated keys before calling `Req.merge/2`.
+  list into the format above before calling `Req.merge/2`.
   """
 
   @behaviour Humaans.HTTPClient.Behaviour
@@ -126,6 +129,10 @@ defmodule Humaans.HTTPClient.Req do
     raise ArgumentError, "query param #{inspect(to_string(key))} is an empty list"
   end
 
+  # A single bare key looks the same as a plain value, so mark it as a list.
+  defp expand_param({key, [value]}), do: [{list_key(to_string(key)), value}]
   defp expand_param({key, values}) when is_list(values), do: Enum.map(values, &{key, &1})
   defp expand_param(param), do: [param]
+
+  defp list_key(key), do: if(String.ends_with?(key, "[]"), do: key, else: key <> "[]")
 end

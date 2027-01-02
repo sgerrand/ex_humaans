@@ -53,7 +53,7 @@ defmodule Humaans.HTTPClient.ReqTest do
       assert sent_query(client, params) == [
                {"status[$in]", "active"},
                {"status[$in]", "onboarding"},
-               {"personId[$nin]", "abc"},
+               {"personId[$nin][]", "abc"},
                {"$limit", "50"}
              ]
     end
@@ -63,6 +63,22 @@ defmodule Humaans.HTTPClient.ReqTest do
 
       assert sent_query(client, "status[$in]": ["active", "onboarding"]) == expected
       assert sent_query(client, %{"status[$in]" => ["active", "onboarding"]}) == expected
+    end
+
+    test "sends one-item list query params with brackets", %{client: client} do
+      expected = [{"status[$in][]", "active"}]
+
+      assert sent_query(client, [{"status[$in]", ["active"]}]) == expected
+      assert sent_query(client, "status[$in]": ["active"]) == expected
+      assert sent_query(client, %{"status[$in]" => ["active"]}) == expected
+    end
+
+    test "does not add brackets to a key that already has them", %{client: client} do
+      assert sent_query(client, "include[]": ["isManager"]) == [{"include[]", "isManager"}]
+    end
+
+    test "does not add brackets to plain values", %{client: client} do
+      assert sent_query(client, companyId: "abc") == [{"companyId", "abc"}]
     end
 
     test "raises on an empty list query param instead of dropping the filter", %{client: client} do

@@ -51,7 +51,8 @@ defmodule Humaans.HTTPClient.Behaviour do
     - `:body` - Request body for POST/PATCH requests (optional)
     - `:params` - Query parameters for GET requests (optional). A value can be a
       list, for example from `Humaans.Query.in_/3`. Send it as a repeated key:
-      `status[$in]=active&status[$in]=onboarding`.
+      `status[$in]=active&status[$in]=onboarding`. Add `[]` to the key when the
+      list has one item: `status[$in][]=active`.
 
   ## Returns
 
