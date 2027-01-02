@@ -246,10 +246,10 @@ defmodule Humaans.ResponseHandlerTest do
     test "extracts structured error fields from a 422 body" do
       body = %{
         "id" => "req-1",
-        "code" => "ValidationError",
-        "name" => "BadRequest",
+        "code" => 422,
+        "name" => "ValidationError",
         "message" => "email is required",
-        "issues" => [%{"path" => "email", "message" => "must be present"}]
+        "issues" => [%{"name" => "email", "reason" => "must be present"}]
       }
 
       response = {:ok, %{status: 422, body: body}}
@@ -258,10 +258,10 @@ defmodule Humaans.ResponseHandlerTest do
               %Humaans.Error{
                 type: :api_error,
                 status: 422,
-                code: "ValidationError",
-                name: "BadRequest",
+                code: 422,
+                name: "ValidationError",
                 api_message: "email is required",
-                issues: [%{"path" => "email"}]
+                issues: [%{"name" => "email"}]
               }} = ResponseHandler.handle_response(response, fn _ -> :ok end)
     end
   end
