@@ -44,6 +44,19 @@ defmodule Humaans.QueryTest do
       end
     end
 
+    test "single-value operators raise when the same filter is already set" do
+      for operator <- [&Query.eq/3, &Query.gt/3, &Query.gte/3, &Query.lt/3, &Query.lte/3] do
+        query = operator.(Query.new(), :field, "a")
+
+        assert_raise ArgumentError, ~r/is already set/, fn -> operator.(query, "field", "b") end
+      end
+    end
+
+    test "different operators can be used on the same field" do
+      params = Query.new() |> Query.gte(:age, 1) |> Query.lt(:age, 9) |> Query.to_params()
+      assert params == [{"age[$gte]", 1}, {"age[$lt]", 9}]
+    end
+
     test "in_ can be used on different fields, and nin more than once on one field" do
       params =
         Query.new()
@@ -136,10 +149,22 @@ defmodule Humaans.QueryTest do
       query = Query.in_(Query.new(), :personId, ["a", "b"])
       other = Query.in_(Query.new(), :personId, ["b", "c"])
 
-      for more <- [other, ["personId[$in]": ["b", "c"]]] do
+      for more <- [other, ["personId[$in]": ["b", "c"]], ["personId[$in][]": ["c"]]] do
         assert_raise ArgumentError, ~r/"personId\[\$in\]" is already set/, fn ->
           Query.merge(query, more)
         end
+      end
+    end
+
+    test "raises when a param is already set" do
+      query = Query.merge(Query.new(), "$limit": 50)
+
+      assert_raise ArgumentError, ~r/"\$limit" is already set/, fn ->
+        Query.merge(query, "$limit": 100)
+      end
+
+      assert_raise ArgumentError, ~r/"\$skip" is already set/, fn ->
+        Query.merge(query, "$skip": 0, "$skip": 50)
       end
     end
 

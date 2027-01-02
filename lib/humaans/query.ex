@@ -40,10 +40,11 @@ defmodule Humaans.Query do
   `in_/3` and `nin/3` need at least one value. The default HTTP client raises
   `ArgumentError` when it is given an empty list.
 
-  A field can have only one `$in` filter. The API would read two as one longer
-  list and match more records, not fewer. Adding a second one, with `in_/3` or
-  `merge/2`, raises `ArgumentError`. To match values that are in both lists,
-  work out the shared values first and pass those to `in_/3`.
+  Each filter or param can be set only once, except `$nin`. The API reads a
+  repeated key as one list, so a second `$in` filter would match more records,
+  not fewer. Setting the same one again, with an operator or `merge/2`, raises
+  `ArgumentError`. To match values that are in two lists, work out the shared
+  values first and pass those to `in_/3`.
 
   The other operators take one value. They raise `ArgumentError` when given a
   list, which includes charlists such as `~c"acme"`.
@@ -112,7 +113,7 @@ defmodule Humaans.Query do
 
   Raises `ArgumentError` when given a list that is not a proper keyword
   list (e.g. contains non-tuple elements or non-atom keys), or when the
-  result would have two `$in` filters on the same field.
+  result would set the same param twice. Only `$nin` filters can be repeated.
   """
   @spec merge(t(), keyword() | t()) :: t()
   def merge(%__MODULE__{params: params} = query, %__MODULE__{params: more}) do
@@ -149,16 +150,18 @@ defmodule Humaans.Query do
   end
 
   defp put_params(query, params) do
-    in_keys = for {key, _value} <- params, String.ends_with?(key, "[$in]"), do: key
+    # `field[$in]` and `field[$in][]` are the same filter.
+    keys = for {key, _value} <- params, do: String.replace_suffix(key, "[]", "")
+    repeated = Enum.reject(keys -- Enum.uniq(keys), &String.ends_with?(&1, "[$nin]"))
 
-    case in_keys -- Enum.uniq(in_keys) do
+    case repeated do
       [] ->
         %{query | params: params}
 
       [key | _] ->
         raise ArgumentError,
-              "#{inspect(key)} is already set. A second $in filter on the same field " <>
-                "would match more records, not fewer"
+              "#{inspect(key)} is already set. Only $nin filters can be repeated, " <>
+                "because the API reads a repeated key as one list"
     end
   end
 
