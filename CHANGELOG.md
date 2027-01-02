@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](http://semver.org/).
 
 <!-- %% CHANGELOG_ENTRIES %% -->
 
+## [0.6.4](https://github.com/sgerrand/ex_humaans/compare/v0.6.3...v0.6.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* **error:** keep numeric API error codes ([#159](https://github.com/sgerrand/ex_humaans/issues/159)) ([7f136da](https://github.com/sgerrand/ex_humaans/commit/7f136dadac659e2ae26a0ce05d91dc3d7d0cb45f))
+* **response:** keep list results in API order ([#157](https://github.com/sgerrand/ex_humaans/issues/157)) ([5b8ead2](https://github.com/sgerrand/ex_humaans/commit/5b8ead23dfe0a854414c9b7b7fe2e458680f999f))
+
 ## [0.6.3](https://github.com/sgerrand/ex_humaans/compare/v0.6.2...v0.6.3) (2026-12-31)
 
 
